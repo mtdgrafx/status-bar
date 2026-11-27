@@ -23,7 +23,7 @@ button:disabled{opacity:.6}input{width:100%;font-size:22px;letter-spacing:4px;te
 .working .dot{background:var(--green);animation:pulseG 1.2s ease-in-out infinite}
 @keyframes pulseA{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.45)}50%{box-shadow:0 0 0 7px rgba(245,158,11,0)}}
 @keyframes pulseG{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.45)}50%{box-shadow:0 0 0 7px rgba(34,197,94,0)}}
-.name{font-weight:600;font-size:16px}.note{color:var(--muted);font-size:14px;margin-top:2px}.when{color:var(--muted);font-size:12px;margin-top:4px}
+.name{font-weight:600;font-size:16px}.autobadge{display:inline-block;margin-left:8px;font-size:11px;font-weight:700;color:var(--green);border:1px solid var(--green);border-radius:999px;padding:2px 7px;vertical-align:2px}.note{color:var(--muted);font-size:14px;margin-top:2px}.when{color:var(--muted);font-size:12px;margin-top:4px}
 .dots span{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--green);margin-left:3px;animation:blink 1s infinite}
 .dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
 @keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
@@ -63,6 +63,23 @@ async function api(path,body,hard){
   return{r,d};
 }
 function showLogin(){$('login').hidden=false;$('bar').hidden=true;$('foot').hidden=true}
+function nextRun(runs){
+  if(!runs||!runs.length)return '';
+  const now=new Date();let best=null;
+  for(let add=0;add<8;add++){
+    for(const r of runs){
+      const d=new Date(now);d.setDate(now.getDate()+add);
+      if(r.days&&!r.days.includes(d.getDay()))continue;
+      const [h,mi]=r.time.split(':').map(Number);d.setHours(h,mi,0,0);
+      if(d>now&&(!best||d<best.d))best={d,label:r.label};
+    }
+    if(best)break;
+  }
+  if(!best)return '';
+  const day=best.d.toDateString()===now.toDateString()?'Today':best.d.toLocaleDateString([], {weekday:'short'});
+  const time=best.d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  return best.label+' · '+day+' '+time;
+}
 function render(chats,openNames){
   openNames=openNames||new Set();
   $('login').hidden=true;$('bar').hidden=false;$('foot').hidden=false;
@@ -72,7 +89,7 @@ function render(chats,openNames){
     if(!rows.length)continue;
     html+='<div class="group">'+label+' ('+rows.length+')</div>';
     for(const c of rows){
-      html+='<div class="row '+key+(openNames.has(c.name)?' open':'')+'" onclick="this.classList.toggle(\'open\')"><div class="dot"></div><div style="flex:1"><div class="name">'+c.name+(key==='working'?'<span class="dots"><span></span><span></span><span></span></span>':'')+'</div><div class="note">'+c.note+'</div><div class="when">'+c.updated+'</div><div class="detail"><div class="dlabel">Now</div><div class="dtext">'+(c.now||c.note)+'</div><div class="dlabel">Next</div><div class="dtext">'+(c.next||c.note)+'</div><div class="dlabel">Schedule</div><div class="dtext">'+(c.schedule||'No fixed schedule yet')+'</div><a class="openbtn" href="https://muse.ai" onclick="event.stopPropagation()">Open Muse</a></div></div><div class="chev">›</div></div>';
+      html+='<div class="row '+key+(openNames.has(c.name)?' open':'')+'" onclick="this.classList.toggle(\'open\')"><div class="dot"></div><div style="flex:1"><div class="name">'+c.name+(key==='working'?'<span class="dots"><span></span><span></span><span></span></span>':'')+(c.auto?'<span class="autobadge">Auto</span>':'')+'</div><div class="note">'+c.note+'</div><div class="when">'+c.updated+'</div><div class="detail"><div class="dlabel">Now</div><div class="dtext">'+(c.now||c.note)+'</div><div class="dlabel">Next</div><div class="dtext">'+(c.next||c.note)+'</div><div class="dlabel">Schedule</div><div class="dtext">'+(c.schedule||'No fixed schedule yet')+'</div>'+(nextRun(c.runs)?'<div class="dlabel">Next run</div><div class="dtext">'+nextRun(c.runs)+'</div>':'')+'<a class="openbtn" href="https://muse.ai" onclick="event.stopPropagation()">Open Muse</a></div></div><div class="chev">›</div></div>';
     }
   }
   $('bar').innerHTML=html;
