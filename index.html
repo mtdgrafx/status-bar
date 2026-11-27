@@ -28,7 +28,7 @@ button:disabled{opacity:.6}input{width:100%;font-size:22px;letter-spacing:4px;te
 .dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
 @keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
-.foot{margin-top:26px;text-align:center}.link{background:none;color:var(--muted);font-size:14px;width:auto;padding:8px}
+.detail{display:none;margin-top:10px;border-top:1px solid var(--border);padding-top:10px}.row.open .detail{display:block}.dlabel{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-top:8px}.dtext{font-size:14px;margin-top:2px}.openbtn{display:inline-block;margin-top:12px;background:var(--accent);color:#fff;text-decoration:none;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:600}.chev{margin-left:auto;color:var(--muted);font-size:18px}.foot{margin-top:26px;text-align:center}.link{background:none;color:var(--muted);font-size:14px;width:auto;padding:8px}
 </style>
 </head>
 <body>
@@ -70,7 +70,7 @@ function render(chats){
     if(!rows.length)continue;
     html+='<div class="group">'+label+' ('+rows.length+')</div>';
     for(const c of rows){
-      html+='<div class="row '+key+'"><div class="dot"></div><div><div class="name">'+c.name+(key==='working'?'<span class="dots"><span></span><span></span><span></span></span>':'')+'</div><div class="note">'+c.note+'</div><div class="when">'+c.updated+'</div></div></div>';
+      html+='<div class="row '+key+'" onclick="this.classList.toggle(\'open\')"><div class="dot"></div><div style="flex:1"><div class="name">'+c.name+(key==='working'?'<span class="dots"><span></span><span></span><span></span></span>':'')+'</div><div class="note">'+c.note+'</div><div class="when">'+c.updated+'</div><div class="detail"><div class="dlabel">Now</div><div class="dtext">'+(c.now||c.note)+'</div><div class="dlabel">Next</div><div class="dtext">'+(c.next||c.note)+'</div><a class="openbtn" href="https://muse.ai" onclick="event.stopPropagation()">Open Muse</a></div></div><div class="chev">›</div></div>';
     }
   }
   $('bar').innerHTML=html;
