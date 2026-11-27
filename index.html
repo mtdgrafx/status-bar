@@ -10,8 +10,8 @@
 <style>
 :root{color-scheme:light dark;--bg:#f4f4f6;--card:#fff;--text:#141419;--muted:#6b6b76;--border:#e3e3ea;--accent:#2563eb;--green:#22c55e;--amber:#f59e0b;--idle:#b9b9c4}
 @media(prefers-color-scheme:dark){:root{--bg:#0d0d11;--card:#17171e;--text:#f2f2f5;--muted:#9a9aa6;--border:#26262f;--idle:#55555f}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:20px 16px 40px}
-.wrap{max-width:560px;margin:0 auto}h1{font-size:24px;margin:8px 0 4px}.sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:20px 16px 40px;overscroll-behavior-y:contain}
+.wrap{max-width:560px;margin:0 auto}.topbar{display:flex;align-items:center;gap:12px}h1{font-size:24px;margin:8px 0 4px;flex:1}.refreshbtn{width:42px;height:42px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--border);color:var(--accent)}.refreshbtn svg{width:22px;height:22px}.spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}#ptr{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translate(-50%,-70px);z-index:20;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:9px 14px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:opacity .15s}#ptr.show{opacity:1}#ptr svg{width:18px;height:18px;color:var(--accent)}.sub{color:var(--muted);font-size:14px;margin:0 0 20px}
 .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px}
 button{background:var(--accent);color:#fff;border:0;border-radius:12px;padding:14px 18px;font-size:16px;font-weight:600;width:100%;cursor:pointer}
 button:disabled{opacity:.6}input{width:100%;font-size:22px;letter-spacing:4px;text-align:center;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);margin:14px 0}
@@ -32,8 +32,9 @@ button:disabled{opacity:.6}input{width:100%;font-size:22px;letter-spacing:4px;te
 </style>
 </head>
 <body>
+<div id="ptr"><svg id="ptricon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span id="ptrtext">Pull to refresh</span></div>
 <div class="wrap">
-<h1>Status Bar</h1>
+<div class="topbar"><h1>Status Bar</h1><button class="refreshbtn" id="refresh" aria-label="Refresh statuses"><svg id="refreshicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
 <p class="sub" id="sub">Your chats at a glance.</p>
 <div id="login" class="card" hidden>
 <p style="margin:0">This page is locked. Tap below and a sign-in code goes to your email.</p>
@@ -53,16 +54,17 @@ const $=id=>document.getElementById(id);
 const API='https://zzrevfrimyziuhomrzar.supabase.co/functions/v1/status-bar';
 const GROUPS=[['needs_you','Needs you'],['working','Working'],['idle','Idle']];
 let nonce=null;
-async function api(path,body){
+async function api(path,body,hard){
   const headers={'Content-Type':'application/json'};
   const t=localStorage.getItem('sb_token');
   if(t)headers['Authorization']='Bearer '+t;
-  const r=await fetch(API+'/'+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined});
+  const r=await fetch(API+'/'+path,{method:body?'POST':'GET',headers,cache:hard?'no-store':'default',body:body?JSON.stringify(body):undefined});
   let d={};try{d=await r.json()}catch(e){}
   return{r,d};
 }
 function showLogin(){$('login').hidden=false;$('bar').hidden=true;$('foot').hidden=true}
-function render(chats){
+function render(chats,openNames){
+  openNames=openNames||new Set();
   $('login').hidden=true;$('bar').hidden=false;$('foot').hidden=false;
   let html='';
   for(const [key,label] of GROUPS){
@@ -70,12 +72,52 @@ function render(chats){
     if(!rows.length)continue;
     html+='<div class="group">'+label+' ('+rows.length+')</div>';
     for(const c of rows){
-      html+='<div class="row '+key+'" onclick="this.classList.toggle(\'open\')"><div class="dot"></div><div style="flex:1"><div class="name">'+c.name+(key==='working'?'<span class="dots"><span></span><span></span><span></span></span>':'')+'</div><div class="note">'+c.note+'</div><div class="when">'+c.updated+'</div><div class="detail"><div class="dlabel">Now</div><div class="dtext">'+(c.now||c.note)+'</div><div class="dlabel">Next</div><div class="dtext">'+(c.next||c.note)+'</div><a class="openbtn" href="https://muse.ai" onclick="event.stopPropagation()">Open Muse</a></div></div><div class="chev">›</div></div>';
+      html+='<div class="row '+key+(openNames.has(c.name)?' open':'')+'" onclick="this.classList.toggle(\'open\')"><div class="dot"></div><div style="flex:1"><div class="name">'+c.name+(key==='working'?'<span class="dots"><span></span><span></span><span></span></span>':'')+'</div><div class="note">'+c.note+'</div><div class="when">'+c.updated+'</div><div class="detail"><div class="dlabel">Now</div><div class="dtext">'+(c.now||c.note)+'</div><div class="dlabel">Next</div><div class="dtext">'+(c.next||c.note)+'</div><a class="openbtn" href="https://muse.ai" onclick="event.stopPropagation()">Open Muse</a></div></div><div class="chev">›</div></div>';
     }
   }
   $('bar').innerHTML=html;
 }
-async function load(){const {r,d}=await api('status');if(r.ok&&d.ok){render(d.chats)}else{showLogin()}}
+async function load(hard){
+  const openNames=new Set([...document.querySelectorAll('.row.open .name')].map(e=>e.textContent.trim()));
+  const {r,d}=await api('status?ts='+Date.now(),null,hard);
+  if(r.ok&&d.ok){render(d.chats,openNames)}else{showLogin()}
+}
+let refreshing=false;
+async function refreshData(){
+  if(refreshing)return;
+  refreshing=true;
+  const ptr=$('ptr'),icon=$('ptricon'),text=$('ptrtext'),btnIcon=$('refreshicon');
+  ptr.classList.add('show');ptr.style.transform='translate(-50%,0)';
+  icon.classList.add('spin');btnIcon.classList.add('spin');text.textContent='Refreshing...';
+  try{await load(true);text.textContent='Updated';}
+  catch(e){text.textContent='Refresh failed';}
+  setTimeout(()=>{ptr.style.transform='translate(-50%,-70px)';ptr.classList.remove('show');icon.classList.remove('spin');btnIcon.classList.remove('spin');refreshing=false;},650);
+}
+$('refresh').onclick=refreshData;
+let startY=null,pullY=0;
+document.addEventListener('touchstart',e=>{
+  if(window.scrollY<=0&&!refreshing){startY=e.touches[0].clientY;pullY=0;}
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+  if(startY===null||refreshing)return;
+  pullY=e.touches[0].clientY-startY;
+  if(pullY>8){
+    e.preventDefault();
+    const ptr=$('ptr'),icon=$('ptricon'),text=$('ptrtext');
+    ptr.classList.add('show');
+    ptr.style.transform='translate(-50%,'+Math.min(pullY*.45,54)+'px)';
+    icon.style.transform='rotate('+(pullY*2.2)+'deg)';
+    text.textContent=pullY>72?'Release to refresh':'Pull to refresh';
+  }
+},{passive:false});
+document.addEventListener('touchend',()=>{
+  if(startY===null)return;
+  const shouldRefresh=pullY>72;
+  startY=null;pullY=0;
+  $('ptricon').style.transform='';
+  if(shouldRefresh){refreshData();}
+  else{const ptr=$('ptr');ptr.style.transform='translate(-50%,-70px)';ptr.classList.remove('show');}
+});
 $('req').onclick=async()=>{
   $('req').disabled=true;$('msg').textContent='Sending your code...';$('msg').className='msg';
   const {r,d}=await api('auth',{action:'request'});
