@@ -72,7 +72,7 @@ function render(chats,openNames){
     if(!rows.length)continue;
     html+='<div class="group">'+label+' ('+rows.length+')</div>';
     for(const c of rows){
-      html+='<div class="row '+key+(openNames.has(c.name)?' open':'')+'" onclick="this.classList.toggle(\'open\')"><div class="dot"></div><div style="flex:1"><div class="name">'+c.name+(key==='working'?'<span class="dots"><span></span><span></span><span></span></span>':'')+'</div><div class="note">'+c.note+'</div><div class="when">'+c.updated+'</div><div class="detail"><div class="dlabel">Now</div><div class="dtext">'+(c.now||c.note)+'</div><div class="dlabel">Next</div><div class="dtext">'+(c.next||c.note)+'</div><a class="openbtn" href="https://muse.ai" onclick="event.stopPropagation()">Open Muse</a></div></div><div class="chev">›</div></div>';
+      html+='<div class="row '+key+(openNames.has(c.name)?' open':'')+'" onclick="this.classList.toggle(\'open\')"><div class="dot"></div><div style="flex:1"><div class="name">'+c.name+(key==='working'?'<span class="dots"><span></span><span></span><span></span></span>':'')+'</div><div class="note">'+c.note+'</div><div class="when">'+c.updated+'</div><div class="detail"><div class="dlabel">Now</div><div class="dtext">'+(c.now||c.note)+'</div><div class="dlabel">Next</div><div class="dtext">'+(c.next||c.note)+'</div><div class="dlabel">Schedule</div><div class="dtext">'+(c.schedule||'No fixed schedule yet')+'</div><a class="openbtn" href="https://muse.ai" onclick="event.stopPropagation()">Open Muse</a></div></div><div class="chev">›</div></div>';
     }
   }
   $('bar').innerHTML=html;
