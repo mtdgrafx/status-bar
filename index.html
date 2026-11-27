@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Status Bar">
+<title>Status Bar</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f4f6;--card:#fff;--text:#141419;--muted:#6b6b76;--border:#e3e3ea;--accent:#2563eb;--green:#22c55e;--amber:#f59e0b;--idle:#b9b9c4}
+@media(prefers-color-scheme:dark){:root{--bg:#0d0d11;--card:#17171e;--text:#f2f2f5;--muted:#9a9aa6;--border:#26262f;--idle:#55555f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:20px 16px 40px}
+.wrap{max-width:560px;margin:0 auto}h1{font-size:24px;margin:8px 0 4px}.sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px}
+button{background:var(--accent);color:#fff;border:0;border-radius:12px;padding:14px 18px;font-size:16px;font-weight:600;width:100%;cursor:pointer}
+button:disabled{opacity:.6}input{width:100%;font-size:22px;letter-spacing:4px;text-align:center;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);margin:14px 0}
+.msg{font-size:14px;color:var(--muted);margin-top:12px;min-height:20px}.err{color:#dc2626}
+.group{margin:22px 0 8px;font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}
+.row{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:10px}
+.dot{width:12px;height:12px;border-radius:50%;margin-top:5px;flex:0 0 auto;background:var(--idle)}
+.needs_you .dot{background:var(--amber);animation:pulseA 1.6s ease-in-out infinite}
+.working .dot{background:var(--green);animation:pulseG 1.2s ease-in-out infinite}
+@keyframes pulseA{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.45)}50%{box-shadow:0 0 0 7px rgba(245,158,11,0)}}
+@keyframes pulseG{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.45)}50%{box-shadow:0 0 0 7px rgba(34,197,94,0)}}
+.name{font-weight:600;font-size:16px}.note{color:var(--muted);font-size:14px;margin-top:2px}.when{color:var(--muted);font-size:12px;margin-top:4px}
+.dots span{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--green);margin-left:3px;animation:blink 1s infinite}
+.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.foot{margin-top:26px;text-align:center}.link{background:none;color:var(--muted);font-size:14px;width:auto;padding:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Status Bar</h1>
+<p class="sub" id="sub">Your chats at a glance.</p>
+<div id="login" class="card" hidden>
+<p style="margin:0">This page is locked. Tap below and a sign-in code goes to your email.</p>
+<div style="height:14px"></div>
+<button id="req">Email me a code</button>
+<div id="codebox" hidden>
+<input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="0000 0000" maxlength="9">
+<button id="ver">Unlock</button>
+</div>
+<p class="msg" id="msg"></p>
+</div>
+<div id="bar" hidden></div>
+<div class="foot" id="foot" hidden><button class="link" id="out">Lock this page</button></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const API='https://zzrevfrimyziuhomrzar.supabase.co/functions/v1/status-bar';
+const GROUPS=[['needs_you','Needs you'],['working','Working'],['idle','Idle']];
+let nonce=null;
+async function api(path,body){
+  const headers={'Content-Type':'application/json'};
+  const t=localStorage.getItem('sb_token');
+  if(t)headers['Authorization']='Bearer '+t;
+  const r=await fetch(API+'/'+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined});
+  let d={};try{d=await r.json()}catch(e){}
+  return{r,d};
+}
+function showLogin(){$('login').hidden=false;$('bar').hidden=true;$('foot').hidden=true}
+function render(chats){
+  $('login').hidden=true;$('bar').hidden=false;$('foot').hidden=false;
+  let html='';
+  for(const [key,label] of GROUPS){
+    const rows=chats.filter(c=>c.status===key);
+    if(!rows.length)continue;
+    html+='<div class="group">'+label+' ('+rows.length+')</div>';
+    for(const c of rows){
+      html+='<div class="row '+key+'"><div class="dot"></div><div><div class="name">'+c.name+(key==='working'?'<span class="dots"><span></span><span></span><span></span></span>':'')+'</div><div class="note">'+c.note+'</div><div class="when">'+c.updated+'</div></div></div>';
+    }
+  }
+  $('bar').innerHTML=html;
+}
+async function load(){const {r,d}=await api('status');if(r.ok&&d.ok){render(d.chats)}else{showLogin()}}
+$('req').onclick=async()=>{
+  $('req').disabled=true;$('msg').textContent='Sending your code...';$('msg').className='msg';
+  const {r,d}=await api('auth',{action:'request'});
+  $('req').disabled=false;
+  if(r.ok){nonce=d.nonce;$('codebox').hidden=false;$('msg').textContent='Code sent. It expires in 10 minutes.';$('code').focus()}
+  else{$('msg').textContent=d.error||'Could not send the code.';$('msg').className='msg err'}
+};
+$('ver').onclick=async()=>{
+  $('ver').disabled=true;
+  const {r,d}=await api('auth',{action:'verify',code:$('code').value,nonce});
+  $('ver').disabled=false;
+  if(r.ok){localStorage.setItem('sb_token',d.token);load()}else{$('msg').textContent=d.error||'That code did not work.';$('msg').className='msg err'}
+};
+$('out').onclick=async()=>{localStorage.removeItem('sb_token');showLogin()};
+load();
+</script>
+</body>
+</html>
